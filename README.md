@@ -9,6 +9,7 @@ COMP 5700 Secure Software Process, Fall 2026, semester project.
 | Name | Banner ID | Auburn email |
 |---|---|---|
 | Grayson Sparks | `904294398` | `grs0031@auburn.edu` |
+| Jake Talbot | `904250698` | (to be added) |
 
 ## LLM
 

@@ -26,7 +26,7 @@ prompts are in `PROMPT.md` and all of its outputs are in `llm-outputs.txt`.
 
 The author did the following work:
 
-- Made the design decisions for the project, including working alone, the
+- Made the design decisions for the project, including the
   fallback set of public Dockerfiles when `dockerfiles.zip` is not
   available, and the automatic CPU fallback for Gemma-3-1B
 - Ran the full pipeline and the PyInstaller binary, and checked the
