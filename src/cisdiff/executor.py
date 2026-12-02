@@ -41,6 +41,7 @@ MAX_ZIP_MEMBERS = 2_000_000  # the course zip has ~795k entries (half are __MACO
 MAX_ZIP_BYTES = 4 * 1024**3  # 4 GiB uncompressed
 MAX_DOCKERFILE_BYTES = 1024**2
 HADOLINT_BATCH = 400
+_SKIP_BAD_FILES = True  # skip a single file that crashes Hadolint
 HADOLINT_WORKERS = max(1, min(4, (os.cpu_count() or 2) // 2))
 
 
@@ -268,13 +269,18 @@ def run_hadolint(rules_path, dockerfiles, catalog=None, hadolint_cmd=None) -> pd
         env = dict(os.environ, XDG_CONFIG_HOME=str(tmp_path))  # ignore user config
         batches = [files[i:i + HADOLINT_BATCH] for i in range(0, len(files), HADOLINT_BATCH)]
         rows = []
+        skipped: list[Path] = []
         with ThreadPoolExecutor(max_workers=HADOLINT_WORKERS) as pool:
-            jobs = [pool.submit(_run_batch, cmd, args, b, root, uses_docker, env, tmp_path)
+            jobs = [pool.submit(_run_batch, cmd, args, b, root, uses_docker, env, tmp_path, skipped)
                     for b in batches]
             for done, job in enumerate(jobs, 1):
                 rows += job.result()
                 if len(batches) > 20 and done % 50 == 0:
                     log.info("Hadolint: %d of %d batches done", done, len(batches))
+        if skipped and len(skipped) == len(files):
+            raise RuntimeError("Hadolint failed on every file. Check the Hadolint install.")
+        if skipped:
+            log.warning("Hadolint crashed on %d of %d files; they were skipped.", len(skipped), len(files))
 
     df = pd.DataFrame(rows, columns=SCAN_COLUMNS)
     df["DefaultSeverity"] = [
@@ -286,19 +292,33 @@ def run_hadolint(rules_path, dockerfiles, catalog=None, hadolint_cmd=None) -> pd
     return df
 
 
-def _run_batch(cmd, args, files, root, uses_docker, env, cwd) -> list[dict]:
+def _run_batch(cmd, args, files, root, uses_docker, env, cwd, skipped=None) -> list[dict]:
     if uses_docker:
         rel = [str(f.relative_to(root)) for f in files]
         full = cmd[:3] + ["-v", f"{root}:/work:ro", "-w", "/work"] + cmd[3:] + args + rel
     else:
         full = cmd + args + [str(f) for f in files]
     proc = subprocess.run(full, capture_output=True, text=True, env=env, cwd=cwd, timeout=1800)
+    error = None
     if proc.returncode != 0 and not proc.stdout.strip():
-        raise RuntimeError(f"Hadolint failed (exit {proc.returncode}): {proc.stderr.strip()[:500]}")
-    try:
-        findings = json.loads(proc.stdout or "[]")
-    except json.JSONDecodeError as exc:
-        raise RuntimeError(f"Hadolint output is not JSON: {proc.stderr[:500]}") from exc
+        error = f"Hadolint failed (exit {proc.returncode}): {proc.stderr.strip()[:500]}"
+    else:
+        try:
+            findings = json.loads(proc.stdout or "[]")
+        except json.JSONDecodeError:
+            error = f"Hadolint output is not JSON: {proc.stderr[:500]}"
+    if error:
+        # Hadolint can crash on one bad file. Split the batch to find it,
+        # skip only that file, and keep the results for the others.
+        if len(files) > 1:
+            mid = len(files) // 2
+            return (_run_batch(cmd, args, files[:mid], root, uses_docker, env, cwd, skipped)
+                    + _run_batch(cmd, args, files[mid:], root, uses_docker, env, cwd, skipped))
+        if len(files) == 1 and _SKIP_BAD_FILES and skipped is not None:
+            log.warning("Skipped %s: %s", files[0], error.splitlines()[0])
+            skipped.append(files[0])
+            return []
+        raise RuntimeError(error)
 
     rows = []
     for f in findings:
