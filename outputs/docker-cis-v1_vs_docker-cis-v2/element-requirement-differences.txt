@@ -1,0 +1,3 @@
+/var/lib/docker,Ensure auditing is configured for Docker files and directories - /var/lib/docker
+devicemapper,Ensure devicemapper storage driver is not used
+docker data root,Ensure auditing is configured for Docker files and directories - /var/lib/docker

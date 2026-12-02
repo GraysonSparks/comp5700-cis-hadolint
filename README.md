@@ -32,7 +32,7 @@ Design decisions:
 - **Requirements are titles without numbers.** CIS v1.8.0 added recommendation 2.7, and the numbers of 2.7–2.18 moved down by one. If the YAML used the numbers, each renumbered item would show as a false difference.
 - **YAML from the few-shot prompt.** All three prompt types run, and all of their answers are in `llm-outputs.txt`. The YAML files use the few-shot answers, because they gave the most specific KDE names. Use `--prompt-type` to change this.
 - **Differences that Hadolint cannot check.** Hadolint reads only Dockerfiles. Many CIS changes (for example `docker.sock` auditing, or the devicemapper storage driver) are about the Docker host or daemon. If no pattern in `rule_map.yaml` matches a difference, the tool selects all DL rules. It does not select zero rules.
-- **Fallback Dockerfiles.** The course `dockerfiles.zip` is on an Auburn SharePoint site that the student and the TA cannot open. If the tool cannot find a `dockerfiles.zip`, it scans 19 public Dockerfiles that are bundled with it. It also writes a warning. The sources and licenses are in [`src/cisdiff/data/sample-dockerfiles/SOURCES.md`](src/cisdiff/data/sample-dockerfiles/SOURCES.md). If you give `--dockerfiles`, or a `dockerfiles.zip` is in the current folder, the tool does not use the fallback files.
+- **Course Dockerfiles and fallback.** The course `dockerfiles.zip` (406 MB, about 397,000 Dockerfiles in a `dokcerfiles/` folder) needs an Auburn login, so it is not in this repo. With it, the tool skips the `__MACOSX` metadata in the zip and runs Hadolint batches in parallel. If the tool cannot find a `dockerfiles.zip`, it scans 19 public Dockerfiles that are bundled with it. It also writes a warning. The sources and licenses are in [`src/cisdiff/data/sample-dockerfiles/SOURCES.md`](src/cisdiff/data/sample-dockerfiles/SOURCES.md). If you give `--dockerfiles`, or a `dockerfiles.zip` is in the current folder, the tool does not use the fallback files.
 - **Safe input handling.** The tool checks the PDF type, size and header bytes. It reads YAML with `yaml.safe_load`. It extracts the zip with checks against path traversal, symlinks and zip bombs. It starts Hadolint without a shell.
 
 ## Results on the course PDFs
@@ -85,6 +85,8 @@ The outputs go to `outputs/<pdf-a>_vs_<pdf-b>/`:
 
 If you give the same PDF two times, the YAML files get `-1` and `-2` suffixes.
 
+The [`outputs/`](outputs/) folder in this repo holds these files for all five TA inputs. They were made on 2026-12-01 with the bundled fallback Dockerfiles, because the course zip is not in the repo. To scan the course zip, add `--dockerfiles dockerfiles.zip`.
+
 The tool uses the GPU only if at least 4 GB of GPU memory is free. If another program (for example Ollama) uses the GPU, the tool uses the CPU and writes a warning. To choose the device yourself, set `CISDIFF_DEVICE=cpu` or `CISDIFF_DEVICE=cuda`.
 
 ## Run the binary (for the TA)
@@ -128,7 +130,7 @@ GitHub Actions (`.github/workflows/tests.yml`) runs all tests on each push and p
 ## Files not in this repository
 
 - **CIS PDFs:** CIS licenses the benchmarks, so they are not in this public repo. Get them from Canvas.
-- **`dockerfiles.zip`:** the course SharePoint file is not accessible to the student or the TA. The tool uses the bundled fallback Dockerfiles instead (see above).
+- **`dockerfiles.zip`:** the course file needs an Auburn login and is 406 MB, so it is not in this repo. Give it with `--dockerfiles`. Without it, the tool uses the bundled fallback Dockerfiles (see above).
 
 ## AI disclosure
 

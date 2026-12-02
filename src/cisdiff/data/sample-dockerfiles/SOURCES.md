@@ -1,7 +1,7 @@
 # Fallback Dockerfiles
 
 `cisdiff` scans these files only if it cannot find the course `dockerfiles.zip`.
-The course file is on an Auburn SharePoint site that the student and the TA cannot open.
+The course file needs an Auburn login, so it is not bundled.
 If you give `--dockerfiles`, or a `dockerfiles.zip` is in the current folder, the tool does not use these files.
 
 All files are copied without changes from public repositories with permissive licenses.

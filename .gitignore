@@ -17,8 +17,7 @@ dockerfiles.zip
 dokcerfiles.zip
 inputs/*.zip
 
-# Tool outputs and the Hadolint binary (downloaded by scripts/get_hadolint.sh)
-outputs/
+# The Hadolint binary (downloaded by scripts/get_hadolint.sh). outputs/ is committed: it holds the deliverables.
 bin/
 
 # Local notes for Claude Code

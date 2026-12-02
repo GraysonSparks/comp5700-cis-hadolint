@@ -16,6 +16,9 @@ used in the following way(s) in this project:
   and checking their licenses (`src/cisdiff/data/sample-dockerfiles/SOURCES.md`)
 - Running the full pipeline on the five required input pairs and checking
   the detected differences against a manual diff of the recommendation titles
+- Testing the tool on the course `dockerfiles.zip` (about 397,000
+  Dockerfiles), and changing the Hadolint runner so that it accepts that
+  zip, skips its `__MACOSX` files and scans in parallel
 
 Gemma-3-1B (`google/gemma-3-1b-it`) is the LLM that the tool itself uses to
 extract key data elements, as the project specification requires. Its
@@ -28,3 +31,4 @@ The author did the following work:
   available, and the automatic CPU fallback for Gemma-3-1B
 - Ran the full pipeline and the PyInstaller binary, and checked the
   outputs for each of the five input pairs
+- Found the course `dockerfiles.zip` and gave it to Claude for testing
