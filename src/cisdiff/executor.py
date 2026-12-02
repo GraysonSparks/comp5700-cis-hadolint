@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
@@ -36,10 +37,11 @@ CSV_HEADERS = ["FilePath", "DefaultSeverity", "RULEID", "COUNT"]
 SCAN_COLUMNS = ["FilePath", "RULEID", "Level", "DefaultSeverity", "Line", "Message"]
 _RULE_ID = re.compile(r"^(DL|SC)\d{4}$")
 
-MAX_ZIP_MEMBERS = 200_000
+MAX_ZIP_MEMBERS = 2_000_000  # the course zip has ~795k entries (half are __MACOSX)
 MAX_ZIP_BYTES = 4 * 1024**3  # 4 GiB uncompressed
 MAX_DOCKERFILE_BYTES = 1024**2
 HADOLINT_BATCH = 400
+HADOLINT_WORKERS = max(1, min(4, (os.cpu_count() or 2) // 2))
 
 
 @dataclass
@@ -187,6 +189,9 @@ def _safe_extract(zip_path: Path, dest: Path) -> None:
         if sum(m.file_size for m in members) > MAX_ZIP_BYTES:
             raise ValueError(f"{zip_path}: uncompressed size is too large")
         for m in members:
+            parts = Path(m.filename).parts
+            if "__MACOSX" in parts or (parts and parts[-1].startswith("._")):
+                continue  # macOS metadata, not Dockerfiles
             target = (dest / m.filename).resolve()
             if not target.is_relative_to(dest):
                 raise ValueError(f"{zip_path}: unsafe path in archive: {m.filename}")
@@ -261,10 +266,15 @@ def run_hadolint(rules_path, dockerfiles, catalog=None, hadolint_cmd=None) -> pd
                  "all" if selected is None else len(selected))
 
         env = dict(os.environ, XDG_CONFIG_HOME=str(tmp_path))  # ignore user config
+        batches = [files[i:i + HADOLINT_BATCH] for i in range(0, len(files), HADOLINT_BATCH)]
         rows = []
-        for start in range(0, len(files), HADOLINT_BATCH):
-            batch = files[start:start + HADOLINT_BATCH]
-            rows += _run_batch(cmd, args, batch, root, uses_docker, env, tmp_path)
+        with ThreadPoolExecutor(max_workers=HADOLINT_WORKERS) as pool:
+            jobs = [pool.submit(_run_batch, cmd, args, b, root, uses_docker, env, tmp_path)
+                    for b in batches]
+            for done, job in enumerate(jobs, 1):
+                rows += job.result()
+                if len(batches) > 20 and done % 50 == 0:
+                    log.info("Hadolint: %d of %d batches done", done, len(batches))
 
     df = pd.DataFrame(rows, columns=SCAN_COLUMNS)
     df["DefaultSeverity"] = [
