@@ -88,6 +88,8 @@ If you give the same PDF two times, the YAML files get `-1` and `-2` suffixes.
 
 The [`outputs/`](outputs/) folder in this repo holds these files for all five TA inputs. They were made on 2026-12-01 with the bundled fallback Dockerfiles, because the course zip is not in the repo. To scan the course zip, add `--dockerfiles dockerfiles.zip`.
 
+The course zip was also scanned for Input-1 on 2026-12-01 (397,567 Dockerfiles, 14 minutes). Hadolint crashed on 2 files, and the tool skipped them. The CSV (1,493,318 rows) is too large for the repo, so it is in the [release](../../releases/tag/v0.1.0) as `hadolint-results-course-zip-input1.csv.gz`.
+
 The tool uses the GPU only if at least 4 GB of GPU memory is free. If another program (for example Ollama) uses the GPU, the tool uses the CPU and writes a warning. To choose the device yourself, set `CISDIFF_DEVICE=cpu` or `CISDIFF_DEVICE=cuda`.
 
 ## Run the binary (for the TA)
